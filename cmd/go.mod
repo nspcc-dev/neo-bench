@@ -8,7 +8,7 @@ require (
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/fatih/color v1.19.0
 	github.com/moby/moby v28.5.2+incompatible
-	github.com/nspcc-dev/neo-go v0.123.1-0.20261120145644-c9e3cf812da3
+	github.com/nspcc-dev/neo-go v0.124.0
 	github.com/nspcc-dev/neo-go/pkg/interop v0.0.0-20261116121736-6ae7f42192d7
 	github.com/spf13/pflag v1.0.10
 	github.com/spf13/viper v1.21.0
