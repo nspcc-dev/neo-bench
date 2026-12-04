@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 
 # Version of neo-cli release binary.
-ARG VERSION="3.10.1"
+ARG VERSION="3.11.3"
 
 # Frontend non-interactive.
 ENV DEBIAN_FRONTEND=noninteractive
