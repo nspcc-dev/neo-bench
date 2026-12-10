@@ -28,11 +28,12 @@ const (
 )
 
 var (
-	goTemplateFile    = flag.String("go-template", "", "configuration template file for Go node")
-	goDB              = flag.String("go-db", "leveldb", "database for Go node")
-	sharpTemplateFile = flag.String("sharp-template", "", "configuration template file for C# node")
-	sharpDB           = flag.String("sharp-db", "LevelDBStore", "database for C# node")
-	msPerBlock        = flag.Int("msPerBlock", 0, "time per block in milliseconds")
+	goTemplateFile        = flag.String("go-template", "", "configuration template file for Go node")
+	goDB                  = flag.String("go-db", "leveldb", "database for Go node")
+	sharpTemplateFile     = flag.String("sharp-template", "", "configuration template file for C# node")
+	sharpDB               = flag.String("sharp-db", "LevelDBStore", "database for C# node")
+	hardforksTemplateFile = flag.String("hardforks-template", "", "configuration template file for on-chain hardforks")
+	msPerBlock            = flag.Int("msPerBlock", 0, "time per block in milliseconds")
 )
 
 func main() {
@@ -85,6 +86,14 @@ func main() {
 		err = generateSharpConfig(tempDir+"/"+templateFile, *sharpDB, ".7")
 		if err != nil {
 			log.Fatalf("failed to generate C# configurations: %v", err)
+		}
+	}
+	if templateFile := *hardforksTemplateFile; templateFile != "" {
+		if err := convertTemplateToPlain(templateFile, tempDir, -1); err != nil {
+			log.Fatalf("failed to call ytt for hardforks template: %v", err)
+		}
+		if err := os.Rename(tempDir+"/"+templateFile, configPath+"hardforks.yml"); err != nil {
+			log.Fatalf("failed to write hardforks configuration: %v", err)
 		}
 	}
 }

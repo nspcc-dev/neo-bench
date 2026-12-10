@@ -8,3 +8,4 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../rpc/tokencontract/token.nef:/tokencontract/token.nef:ro
       - ../rpc/tokencontract/token.manifest.json:/tokencontract/token.manifest.json:ro
+      - ../ir/hardforks.yml:/hardforks.yml:ro
