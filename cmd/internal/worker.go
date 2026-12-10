@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nspcc-dev/neo-go/pkg/config"
 	"github.com/nspcc-dev/neo-go/pkg/core/block"
 )
 
@@ -36,6 +37,7 @@ type (
 	}
 
 	doerParams struct {
+		onChainHFs      map[config.Hardfork]uint32
 		wrkCount        int
 		cli             *RPCClient
 		mode            BenchMode
@@ -54,6 +56,13 @@ type (
 	// WorkerOption is an option type to configure workers.
 	WorkerOption func(*doerParams)
 )
+
+// WorkerOnChainHardforks sets the on-chain hardfork activation schedule.
+func WorkerOnChainHardforks(onChainHardforks map[config.Hardfork]uint32) WorkerOption {
+	return func(p *doerParams) {
+		p.onChainHFs = onChainHardforks
+	}
+}
 
 // WorkerMode sets the specific benchmark mode.
 func WorkerMode(mode BenchMode) WorkerOption {

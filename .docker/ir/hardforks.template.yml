@@ -1,0 +1,10 @@
+#@ load("@ytt:data", "data")
+#@ if data.values.enable_hardforks and (hasattr(data.values.hardforks, "i") or hasattr(data.values.hardforks, "j")):
+---
+#@ if/end hasattr(data.values.hardforks, "i"):
+Iara: #@ data.values.hardforks.i
+#@ if/end hasattr(data.values.hardforks, "j"):
+Jackalope: #@ data.values.hardforks.j
+#@ else:
+--- #@ {}
+#@ end

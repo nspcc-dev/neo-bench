@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"math/big"
 	"os"
 	"time"
 
+	"github.com/nspcc-dev/neo-go/pkg/config"
 	"github.com/nspcc-dev/neo-go/pkg/config/netmode"
 	"github.com/nspcc-dev/neo-go/pkg/core/native"
+	"github.com/nspcc-dev/neo-go/pkg/core/native/nativehashes"
 	"github.com/nspcc-dev/neo-go/pkg/core/native/nativenames"
 	"github.com/nspcc-dev/neo-go/pkg/core/state"
 	"github.com/nspcc-dev/neo-go/pkg/core/transaction"
@@ -19,17 +22,21 @@ import (
 	"github.com/nspcc-dev/neo-go/pkg/io"
 	"github.com/nspcc-dev/neo-go/pkg/neorpc/result"
 	"github.com/nspcc-dev/neo-go/pkg/rpcclient"
+	"github.com/nspcc-dev/neo-go/pkg/rpcclient/actor"
 	"github.com/nspcc-dev/neo-go/pkg/rpcclient/gas"
 	"github.com/nspcc-dev/neo-go/pkg/rpcclient/invoker"
 	"github.com/nspcc-dev/neo-go/pkg/rpcclient/neo"
+	"github.com/nspcc-dev/neo-go/pkg/rpcclient/unwrap"
 	"github.com/nspcc-dev/neo-go/pkg/smartcontract"
 	"github.com/nspcc-dev/neo-go/pkg/smartcontract/callflag"
+	sccontext "github.com/nspcc-dev/neo-go/pkg/smartcontract/context"
 	"github.com/nspcc-dev/neo-go/pkg/smartcontract/manifest"
 	"github.com/nspcc-dev/neo-go/pkg/smartcontract/nef"
 	"github.com/nspcc-dev/neo-go/pkg/util"
 	"github.com/nspcc-dev/neo-go/pkg/vm/emit"
 	"github.com/nspcc-dev/neo-go/pkg/vm/opcode"
 	"github.com/nspcc-dev/neo-go/pkg/vm/stackitem"
+	"github.com/nspcc-dev/neo-go/pkg/vm/vmstate"
 	"github.com/nspcc-dev/neo-go/pkg/wallet"
 )
 
@@ -59,6 +66,11 @@ func (d *doer) Prepare(ctx context.Context, vote bool, opts BenchOptions) {
 	sgn, err := initChain(int(v.Protocol.ValidatorsCount))
 	if err != nil {
 		log.Fatalf("could not initialize chain: %v", err)
+	}
+
+	timeout := max(3*time.Duration(v.Protocol.MillisecondsPerBlock)*time.Millisecond, 3*time.Second)
+	if err := activateHardforks(ctx, c, sgn, d.onChainHFs, timeout); err != nil {
+		log.Fatalf("could not schedule hardforks: %v", err)
 	}
 
 	err = fillChain(ctx, c, v.Protocol, sgn, vote, opts)
@@ -306,6 +318,141 @@ func voteForCandidates(ctx context.Context, neoHash util.Uint160, c *rpcclient.C
 		return cnt.Int64() == expected, nil
 	})
 }
+
+func activateHardforks(ctx context.Context, c *rpcclient.Client, sgn *signer, onChainHFs map[config.Hardfork]uint32, timeout time.Duration) error {
+	if len(onChainHFs) == 0 {
+		return nil
+	}
+	firstHeight := uint32(math.MaxUint32)
+	for _, height := range onChainHFs {
+		firstHeight = min(firstHeight, height)
+	}
+	script, err := hardforkActivationScript(onChainHFs)
+	if err != nil {
+		return err
+	}
+
+	var accounts []actor.SignerAccount
+	for _, threshold := range []int{
+		smartcontract.GetDefaultHonestNodeCount(len(sgn.privs)),
+		smartcontract.GetMajorityHonestNodeCount(len(sgn.privs)),
+	} {
+		acc := wallet.NewAccountFromPrivateKey(sgn.privs[0])
+		if err := acc.ConvertMultisig(threshold, sgn.pubs.Copy()); err != nil {
+			return err
+		}
+		scope := transaction.None
+		if len(accounts) != 0 {
+			if acc.ScriptHash() == accounts[0].Signer.Account {
+				accounts[0].Signer.Scopes = transaction.CalledByEntry
+				continue
+			}
+			scope = transaction.CalledByEntry
+		}
+		accounts = append(accounts, actor.SignerAccount{
+			Signer:  transaction.Signer{Account: acc.ScriptHash(), Scopes: scope},
+			Account: acc,
+		})
+	}
+	a, err := actor.New(c, accounts)
+	if err != nil {
+		return err
+	}
+	tx, err := a.MakeUnsignedRun(script, nil)
+	if err != nil {
+		return err
+	}
+	parameters := sccontext.NewParameterContext(sccontext.TransactionType, a.GetNetwork(), tx)
+	for _, acc := range accounts {
+		for _, priv := range sgn.privs {
+			err := parameters.AddSignature(acc.Signer.Account, acc.Account.Contract, priv.PublicKey(),
+				priv.SignHashable(uint32(a.GetNetwork()), tx))
+			if err != nil {
+				return err
+			}
+		}
+	}
+	tx, err = parameters.GetCompleteTransaction()
+	if err != nil {
+		return err
+	}
+	if err := sendTx(ctx, c, tx); err != nil {
+		return err
+	}
+
+	// Both reads use the same snapshot.
+	w := io.NewBufBinWriter()
+	emit.AppCall(w.BinWriter, nativehashes.LedgerContract, "currentIndex", callflag.ReadStates)
+	emit.AppCall(w.BinWriter, nativehashes.LedgerContract, "getTransactionVMState", callflag.ReadStates, tx.Hash())
+	emit.Int(w.BinWriter, 2)
+	emit.Opcodes(w.BinWriter, opcode.PACK)
+	if w.Err != nil {
+		return w.Err
+	}
+	statusScript := w.Bytes()
+	var finalState vmstate.State
+	var finalErr error
+	err = awaitTx(ctx, timeout, func() (bool, error) {
+		items, err := unwrap.Array(c.InvokeScript(statusScript, nil))
+		if err != nil {
+			return false, err
+		}
+		if len(items) != 2 {
+			return false, fmt.Errorf("expected transaction state and chain height, got %d items", len(items))
+		}
+		state, err := stackitem.ToUint8(items[0])
+		if err != nil {
+			return false, err
+		}
+		finalState = vmstate.State(state)
+		if finalState != vmstate.None {
+			return true, nil
+		}
+		height, err := stackitem.ToUint32(items[1])
+		if err != nil {
+			return false, err
+		}
+		if height >= firstHeight {
+			finalErr = fmt.Errorf("hardfork activation transaction was not accepted before block %d", firstHeight)
+			return true, nil
+		}
+		return false, nil
+	})
+	if err != nil {
+		return err
+	}
+	if finalErr != nil {
+		return finalErr
+	}
+	if finalState != vmstate.Halt {
+		return fmt.Errorf("hardfork activation transaction %s finished with %s", tx.Hash().StringLE(), finalState)
+	}
+	return nil
+}
+
+func hardforkActivationScript(onChainHardforks map[config.Hardfork]uint32) ([]byte, error) {
+	w := io.NewBufBinWriter()
+	for _, hf := range config.Hardforks {
+		height, ok := onChainHardforks[hf]
+		if !ok {
+			continue
+		}
+		emit.Int(w.BinWriter, int64(height))
+		emit.AppCall(w.BinWriter, nativehashes.LedgerContract, "currentIndex", callflag.ReadStates)
+		// Ledger still contains B-1 while the transaction executes in block B.
+		emit.Opcodes(w.BinWriter, opcode.INC, opcode.SUB)
+		emit.String(w.BinWriter, hf.String())
+		emit.Int(w.BinWriter, 2)
+		emit.Opcodes(w.BinWriter, opcode.PACK)
+		emit.AppCallNoArgs(w.BinWriter, nativehashes.PolicyContract, "activateHardfork", callflag.All)
+		emit.Opcodes(w.BinWriter, opcode.DROP)
+	}
+	if w.Err != nil {
+		return nil, w.Err
+	}
+	return w.Bytes(), nil
+}
+
 func newVoteTx(neoHash util.Uint160, priv *keys.PrivateKey, voteFor *keys.PublicKey) *transaction.Transaction {
 	w := io.NewBufBinWriter()
 	emit.AppCall(w.BinWriter,

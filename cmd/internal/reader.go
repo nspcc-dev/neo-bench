@@ -2,6 +2,7 @@ package internal
 
 import (
 	"compress/gzip"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -81,4 +82,28 @@ func DecodeGoConfig(path string) (config.Config, error) {
 		return config, err
 	}
 	return config, nil
+}
+
+// ReadOnChainHardforks reads the on-chain hardfork activation schedule from YAML.
+func ReadOnChainHardforks(path string) (map[config.Hardfork]uint32, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var heights map[string]uint32
+	if err := yaml.Unmarshal(data, &heights); err != nil {
+		return nil, err
+	}
+	onChainHardforks := make(map[config.Hardfork]uint32, len(heights))
+	for name, height := range heights {
+		hf, ok := config.ParseHardfork(name)
+		if !ok || hf <= config.HFLastConfigManaged {
+			return nil, fmt.Errorf("unsupported on-chain hardfork %q", name)
+		}
+		onChainHardforks[hf] = height
+	}
+	return onChainHardforks, nil
 }
