@@ -24,7 +24,7 @@ RUN set -x \
 #           └── neo-vm
 
 # Use ENV variables to specify branch, version or revision to download.
-ENV NEONODE_REV="v3.11.3"
+ENV NEONODE_REV="c141987492d9bf448b17ce39a4b9689ab5903635"
 ENV NEOVM_REV="v3.11.3"
 ENV NEO_REV="v3.11.3"
 ENV MODULES="DBFTPlugin LevelDBStore RocksDBStore RpcServer"
@@ -33,7 +33,7 @@ RUN mkdir /neo-project && \
     wget -O /tmp/neo.zip https://github.com/neo-project/neo/archive/${NEO_REV}.zip && \
     unzip -q -d /neo-project/ /tmp/neo.zip && \
     mv /neo-project/neo-* /neo-project/neo && \
-    wget -O /tmp/neo-node.zip https://github.com/neo-project/neo-node/archive/${NEONODE_REV}.zip && \
+    wget -O /tmp/neo-node.zip https://github.com/Turalchik/neo-node/archive/${NEONODE_REV}.zip && \
     unzip -q -d /neo-project/ /tmp/neo-node.zip && \
     mv /neo-project/neo-node-* /neo-project/neo-node && \
     wget -O /tmp/neo-vm.zip https://github.com/neo-project/neo-vm/archive/${NEOVM_REV}.zip && \
