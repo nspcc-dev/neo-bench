@@ -293,12 +293,12 @@ fi
 
 make prepare
 if [ "$EXTERNAL_NETWORK" = true ]; then
-      ARGS+=(-i "./.docker/build/dump.$NEOBENCH_TYPE.$NEOBENCH_FROM_COUNT.$NEOBENCH_TO_COUNT.txs" --disable-stats)
+      ARGS+=(-i "./.docker/build/dump.$NEOBENCH_TYPE.$NEOBENCH_FROM_COUNT.$NEOBENCH_TO_COUNT.txs" --disable-stats --hardforks "./.docker/ir/hardforks.yml")
       ./cmd/bin/bench -o "$OUTPUT" "${ARGS[@]}"&
       pid=$!
       wait $pid
 else
-    ARGS+=(-i "/dump.txs")
+    ARGS+=(-i "/dump.txs" --hardforks "/hardforks.yml")
     docker compose "${FILES[@]}" run bench neo-bench -o "$OUTPUT" "${ARGS[@]}"
 fi
 make stop

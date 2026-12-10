@@ -96,6 +96,7 @@ func InitSettings() *viper.Viper {
 
 	flags.BoolP("vote", "", false, "Vote before the bench.")
 	flags.BoolP("disable-stats", "", false, "Disable memory and CPU usage statistics collection.")
+	flags.String("hardforks", "", "Path to the on-chain hardfork activation schedule (YAML).")
 
 	if err := v.BindPFlags(flags); err != nil {
 		panic(err)
