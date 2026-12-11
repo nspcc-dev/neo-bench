@@ -26,6 +26,11 @@ import (
 func main() {
 	v := internal.InitSettings()
 
+	onChainHFs, err := internal.ReadOnChainHardforks(v.GetString("hardforks"))
+	if err != nil {
+		log.Fatalf("could not read on-chain hardforks: %v", err)
+	}
+
 	log.Printf("Used %s rpc addresses", "["+strings.Join(v.GetStringSlice("rpcAddress"), ", ")+"]")
 
 	ctx, cancel := context.WithCancel(internal.NewGracefulContext())
@@ -127,6 +132,7 @@ func main() {
 
 	wrk, err := internal.NewWorkers(
 		internal.WorkerDump(dump),
+		internal.WorkerOnChainHardforks(onChainHFs),
 		internal.WorkerMode(mode),
 		internal.WorkersCount(workers),
 		internal.Rate(rate),
