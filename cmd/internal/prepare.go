@@ -93,7 +93,15 @@ func initChain(validatorCount int) (*signer, error) {
 		return nil, fmt.Errorf("invalid validators count: %d", validatorCount)
 	}
 
-	return newSigner(wifs...)
+	privs := make([]*keys.PrivateKey, len(wifs))
+	for i, wif := range wifs {
+		priv, err := keys.NewPrivateKeyFromWIF(wif)
+		if err != nil {
+			return nil, err
+		}
+		privs[i] = priv
+	}
+	return newSigner(smartcontract.GetDefaultHonestNodeCount(len(privs)), privs...)
 }
 
 func newDeployTx(mgmtHash util.Uint160, priv *keys.PrivateKey, nefName, manifestName string) (*transaction.Transaction, util.Uint160, error) {
