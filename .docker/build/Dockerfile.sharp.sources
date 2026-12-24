@@ -24,9 +24,9 @@ RUN set -x \
 #           └── neo-vm
 
 # Use ENV variables to specify branch, version or revision to download.
-ENV NEONODE_REV="v3.11.3"
-ENV NEOVM_REV="v3.11.3"
-ENV NEO_REV="v3.11.3"
+ENV NEONODE_REV="v3.11.6"
+ENV NEOVM_REV="v3.11.6"
+ENV NEO_REV="v3.11.6"
 ENV MODULES="DBFTPlugin LevelDBStore RocksDBStore RpcServer"
 # RocksDBStore ApplicationLogs StorageDumper StateService"
 RUN mkdir /neo-project && \
