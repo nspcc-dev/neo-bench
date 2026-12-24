@@ -8,8 +8,8 @@ require (
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/fatih/color v1.19.0
 	github.com/moby/moby v28.5.2+incompatible
-	github.com/nspcc-dev/neo-go v0.124.0
-	github.com/nspcc-dev/neo-go/pkg/interop v0.0.0-20261116121736-6ae7f42192d7
+	github.com/nspcc-dev/neo-go v0.125.0
+	github.com/nspcc-dev/neo-go/pkg/interop v0.0.0-20261207171658-42f0f7b051aa
 	github.com/spf13/pflag v1.0.10
 	github.com/spf13/viper v1.21.0
 	github.com/valyala/fasthttp v1.73.0
@@ -54,7 +54,7 @@ require (
 	github.com/nspcc-dev/bbolt v0.0.0-20260404200350-24f70ceb2bd9 // indirect
 	github.com/nspcc-dev/go-ordered-json v0.0.0-20260826165212-78b9a86d413c // indirect
 	github.com/nspcc-dev/hrw/v2 v2.0.4 // indirect
-	github.com/nspcc-dev/neofs-sdk-go v1.0.0-rc.24 // indirect
+	github.com/nspcc-dev/neofs-sdk-go v1.0.0-rc.25 // indirect
 	github.com/nspcc-dev/rfc6979 v0.2.4 // indirect
 	github.com/onsi/ginkgo v1.16.4 // indirect
 	github.com/onsi/gomega v1.17.0 // indirect
