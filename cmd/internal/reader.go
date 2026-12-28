@@ -2,13 +2,16 @@ package internal
 
 import (
 	"compress/gzip"
+	"fmt"
 	"log"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/Workiva/go-datastructures/queue"
+	"github.com/nspcc-dev/neo-go/pkg/config"
 	"github.com/nspcc-dev/neo-go/pkg/io"
+	"go.yaml.in/yaml/v3"
 )
 
 // ReadDump used to open dump of transactions.
@@ -65,4 +68,28 @@ func ReadDump(from string) *Dump {
 
 	log.Printf("Done %s", time.Since(start))
 	return &dump
+}
+
+// ReadOnChainHardforks reads the on-chain hardfork activation schedule from YAML.
+func ReadOnChainHardforks(path string) (map[config.Hardfork]uint32, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var heights map[string]uint32
+	if err := yaml.Unmarshal(data, &heights); err != nil {
+		return nil, err
+	}
+	onChainHardforks := make(map[config.Hardfork]uint32, len(heights))
+	for name, height := range heights {
+		hf, ok := config.ParseHardfork(name)
+		if !ok || hf <= config.HFLastConfigManaged {
+			return nil, fmt.Errorf("unsupported on-chain hardfork %q", name)
+		}
+		onChainHardforks[hf] = height
+	}
+	return onChainHardforks, nil
 }

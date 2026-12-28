@@ -47,8 +47,6 @@ ProtocolConfiguration:
     Gorgon: #@ data.values.hardforks.g
     #@ if/end hasattr(data.values.hardforks, "h"):
     Huyao: #@ data.values.hardforks.h
-    #@ if/end hasattr(data.values.hardforks, "i"):
-    Iara: #@ data.values.hardforks.i
 
 
 #@ end
